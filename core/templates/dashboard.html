@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard ANTT - Monitoramento de Servidores</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; }
+        .card { box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: none; margin-bottom: 20px; }
+        .chart-container { position: relative; height: 300px; }
+    </style>
+</head>
+<body>
+
+<div class="container mt-4">
+    <h2 class="mb-4 text-primary">Dashboard de Infraestrutura e Segurança</h2>
+    
+    <div class="row text-center mb-4">
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5 class="text-muted">Total Armazenado (GB)</h5>
+                <h2 id="total-storage" class="text-success">Carregando...</h2>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5 class="text-muted">Total de Arquivos</h5>
+                <h2 id="total-files" class="text-info">Carregando...</h2>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5 class="text-muted">Arquivos Públicos (Risco)</h5>
+                <h2 id="total-risk" class="text-danger">Carregando...</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card p-3">
+                <h5>Evolução do Armazenamento (Temporal)</h5>
+                <div class="chart-container">
+                    <canvas id="storageChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Risco: Arquivos Públicos</h5>
+                <div class="chart-container">
+                    <canvas id="riskChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    async function fetchData() {
+        try {
+            // Chama a API Django (ajuste a URL se necessário)
+            const response = await fetch('http://127.0.0.1:8000/api/v1/dashboard/metrics/');
+            const data = await response.json();
+
+            processCharts(data);
+        } catch (error) {
+            console.error("Erro ao buscar dados:", error);
+            alert("Erro ao conectar na API. Verifique se o Django está rodando.");
+        }
+    }
+
+    function processCharts(data) {
+        // Prepara arrays para os gráficos
+        const labels = data.map(item => item.date);
+        const sizeData = data.map(item => item.total_size_gb);
+        const riskData = data.map(item => item.total_public_files);
+        
+        // Atualiza KPIs (pega o último registro como "atual")
+        const lastRecord = data[data.length - 1];
+        document.getElementById('total-storage').innerText = parseFloat(lastRecord.total_size_gb).toLocaleString('pt-BR');
+        document.getElementById('total-files').innerText = lastRecord.total_files.toLocaleString('pt-BR');
+        document.getElementById('total-risk').innerText = lastRecord.total_public_files.toLocaleString('pt-BR');
+
+        // 1. Gráfico de Linha (Armazenamento)
+        new Chart(document.getElementById('storageChart'), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Tamanho Total (GB)',
+                    data: sizeData,
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+
+        // 2. Gráfico de Barra (Risco)
+        new Chart(document.getElementById('riskChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Arquivos Públicos',
+                    data: riskData,
+                    backgroundColor: '#dc3545'
+                }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+    }
+
+    // Inicia
+    fetchData();
+</script>
+
+</body>
+</html>
